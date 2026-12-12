@@ -49,6 +49,26 @@ h2{font-size:18px;margin:26px 0 10px}
 #lb{position:fixed;inset:0;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;z-index:50}
 #lb img{max-width:100%;max-height:100%}
 #lb.hidden{display:none}
+.pg{margin:8px 0 6px}
+.pg>p{color:var(--mut);font-size:14px;margin:0 0 12px}
+.pal{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:14px;margin:0 0 14px}
+.pal .hd{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.pal .nm{font-weight:600;font-size:17px}
+.pal .tag{font-size:12px;background:var(--fg);color:#fff;border-radius:6px;padding:1px 7px}
+.pal .ds{color:var(--mut);font-size:14px;margin:4px 0 10px}
+.sws{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.sw{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mut)}
+.sw i{width:22px;height:22px;border-radius:6px;border:1px solid rgba(0,0,0,.12);display:inline-block}
+.strip{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px}
+.strip figure{margin:0;flex:0 0 220px;scroll-snap-align:start}
+.strip .thumb{aspect-ratio:3/2;border:1px solid var(--line);border-radius:10px;overflow:hidden;cursor:zoom-in}
+.strip .thumb img{width:100%;height:100%;object-fit:cover}
+.strip figcaption{font-size:12px;color:var(--mut);margin-top:3px}
+.rds{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
+.rds figure{margin:0}
+.rds .thumb{border:1px solid var(--line);border-radius:10px;overflow:hidden;cursor:zoom-in;background:#fff}
+.rds .thumb img{width:100%;display:block}
+.rds figcaption{font-size:13px;margin-top:3px}
 #lb span{position:absolute;top:10px;right:16px;color:#fff;font-size:30px;cursor:pointer}
 </style>
 </head>
@@ -65,7 +85,7 @@ h2{font-size:18px;margin:26px 0 10px}
 <div id="app" class="wrap hidden">
   <h1>椰林 3F 圖面與渲染</h1>
   <p class="sub" id="sub"></p>
-  <div class="tabs"><button data-t="t2d" class="on">2D 圖面</button><button data-t="tr">渲染圖</button><button data-t="tw">3D 漫遊</button></div>
+  <div class="tabs"><button data-t="t2d" class="on">2D 圖面</button><button data-t="tr">渲染圖</button><button data-t="tc">配色</button><button data-t="tw">3D 漫遊</button></div>
   <section id="t2d">
     <div class="bund" id="bund"></div>
     <div class="grid" id="grid"></div>
@@ -75,6 +95,10 @@ h2{font-size:18px;margin:26px 0 10px}
     <div class="bund" id="rbund"></div>
     <div id="rlist"></div>
     <p class="note">點圖可放大；按「下載」存原尺寸 JPG。</p>
+  </section>
+  <section id="tc" class="hidden">
+    <div id="clist"></div>
+    <p class="note" id="cnote"></p>
   </section>
   <section id="tw" class="hidden">
     <div class="walk">
@@ -86,7 +110,7 @@ h2{font-size:18px;margin:26px 0 10px}
 </div>
 <div id="lb" class="hidden"><span>×</span><img alt=""></div>
 <script>
-const CFG = {"salt": "+pF2CHw6HAnPQ73axJPvDg==", "iter": 250000, "manifest": "v7files/54fc7e78556cc8f7.bin"};
+const CFG = {"salt": "+pF2CHw6HAnPQ73axJPvDg==", "iter": 250000, "manifest": "v7files/cb97d231e4ee2eb2.bin"};
 const KEYNAME = 'yelin_dl_key';
 const te = new TextDecoder();
 let KEY = null;
@@ -135,7 +159,7 @@ async function show(m) {
   document.getElementById('sub').textContent = m.ver + '（' + m.date + '）・2D ' + m.sheets.length + ' 張・渲染 ' + m.renders.length + ' 張';
   document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
     document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
-    ['t2d', 'tr', 'tw'].forEach(id => document.getElementById(id).classList.toggle('hidden', id !== b.dataset.t));
+    ['t2d', 'tr', 'tc', 'tw'].forEach(id => document.getElementById(id).classList.toggle('hidden', id !== b.dataset.t));
   });
   document.getElementById('bund').appendChild(dlButton(m.bundles[0], m.bundles[0].label));
   document.getElementById('rbund').appendChild(dlButton(m.bundles[1], m.bundles[1].label));
@@ -169,6 +193,53 @@ async function show(m) {
     rg.appendChild(c);
     thumbInto(th, r.thumb, r.title);
   }
+  const zoom = (th, id) => th.onclick = async () => {
+    const lb = document.getElementById('lb'), img = lb.querySelector('img');
+    img.src = th.querySelector('img') ? th.querySelector('img').src : '';
+    lb.classList.remove('hidden');
+    try { const d = await getBin('v7files/' + id); img.src = URL.createObjectURL(new Blob([d], {type: 'image/jpeg'})); } catch (e) {}
+  };
+  const P = m.palettes;
+  if (P) {
+    const cl = document.getElementById('clist');
+    document.getElementById('cnote').textContent = P.note + ' 點圖可放大（只提供預覽小圖）。';
+    for (const g of P.groups) {
+      const sec = document.createElement('div'); sec.className = 'pg';
+      sec.innerHTML = '<h2></h2><p></p>';
+      sec.querySelector('h2').textContent = g.title; sec.querySelector('p').textContent = g.desc;
+      for (const it of g.items) {
+        const c = document.createElement('div'); c.className = 'pal';
+        c.innerHTML = '<div class="hd"><span class="nm"></span></div><div class="ds"></div><div class="sws"></div><div class="strip"></div>';
+        c.querySelector('.nm').textContent = it.name;
+        if (it.tag) { const t = document.createElement('span'); t.className = 'tag'; t.textContent = it.tag; c.querySelector('.hd').appendChild(t); }
+        c.querySelector('.ds').textContent = it.desc;
+        for (const [lab, hx] of it.sw) {
+          const s = document.createElement('span'); s.className = 'sw';
+          s.innerHTML = '<i></i><span></span>'; s.querySelector('i').style.background = '#' + hx;
+          s.querySelector('span').textContent = lab; s.title = '#' + hx; c.querySelector('.sws').appendChild(s);
+        }
+        for (const im of it.imgs) {
+          const f = document.createElement('figure'); f.innerHTML = '<div class="thumb"></div><figcaption></figcaption>';
+          f.querySelector('figcaption').textContent = im.cap;
+          const th = f.querySelector('.thumb'); zoom(th, im.med); thumbInto(th, im.thumb, im.cap);
+          c.querySelector('.strip').appendChild(f);
+        }
+        sec.appendChild(c);
+      }
+      cl.appendChild(sec);
+    }
+    if (P.rounds.length) {
+      const sec = document.createElement('div'); sec.className = 'pg';
+      sec.innerHTML = '<h2>單項比較（12-03）</h2><p>一次只換一樣東西，同一個鏡頭把幾種做法排在一起比。</p><div class="rds"></div>';
+      for (const r of P.rounds) {
+        const f = document.createElement('figure'); f.innerHTML = '<div class="thumb"></div><figcaption></figcaption>';
+        f.querySelector('figcaption').textContent = r.cap;
+        const th = f.querySelector('.thumb'); zoom(th, r.med); thumbInto(th, r.thumb, r.cap);
+        sec.querySelector('.rds').appendChild(f);
+      }
+      cl.appendChild(sec);
+    }
+  } else { document.querySelector('[data-t=tc]').remove(); }
   document.getElementById('lb').onclick = () => document.getElementById('lb').classList.add('hidden');
   document.getElementById('wsize').textContent = fmt(m.walk.size);
   const wgo = document.getElementById('wgo');
